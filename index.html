@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方塊小夥伴</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#fff0f6; --card:#fffafc; --ink:#6b3b4c; --soft:#b98798; --line:#f6d3e0;
+  --accent:#ff8fab; --accent-ink:#fff; --shadow:#e0607f; --grid:rgba(214,150,175,.22);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#2a1b24; --card:#3a2631; --ink:#ffe3ea; --soft:#c79bab; --line:#54364a;
+    --accent:#ff8fab; --accent-ink:#3a1522; --shadow:#b94a68; --grid:rgba(255,200,220,.12); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#2a1b24; --card:#3a2631; --ink:#ffe3ea; --soft:#c79bab; --line:#54364a;
+  --accent:#ff8fab; --accent-ink:#3a1522; --shadow:#b94a68; --grid:rgba(255,200,220,.12); color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:"Zen Maru Gothic","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  display:flex;justify-content:center;align-items:center;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden;
+  background-image:radial-gradient(var(--line) 2px,transparent 2.5px);background-size:26px 26px;
+}
+.wrap{width:min(440px,100%);padding:10px 14px;text-align:center}
+h1{font-size:1.45rem;font-weight:900;margin:0 0 8px;letter-spacing:.08em}
+.main{display:flex;gap:10px;justify-content:center;align-items:flex-start}
+.fieldbox{position:relative;border-radius:20px;border:4px solid var(--line);background:var(--card);box-shadow:0 5px 0 var(--line);overflow:hidden;line-height:0}
+canvas{display:block}
+.side{width:86px;display:flex;flex-direction:column;gap:8px}
+.box{background:var(--card);border-radius:18px;padding:6px 4px;box-shadow:0 3px 0 var(--line);line-height:1.2}
+.box small{display:block;color:var(--soft);font-weight:700;font-size:.72rem}
+.box b{font-size:1.15rem;font-weight:900}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--card) 88%,transparent);padding:12px;line-height:1.5}
+.ov.hide{display:none}
+.ov .big{font-size:2.4rem;line-height:1}
+.ov p{margin:0;font-weight:700;font-size:.95rem}
+.btn{border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:900;font-size:1.05rem;padding:9px 26px;border-radius:999px;box-shadow:0 4px 0 var(--shadow);cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.pause{padding:6px 0;font-size:.9rem;width:100%}
+.ctl{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.ctl button{flex:1;max-width:76px;height:54px;border:0;border-radius:20px;background:var(--card);color:var(--ink);font:inherit;font-size:1.4rem;font-weight:900;box-shadow:0 4px 0 var(--line);cursor:pointer;touch-action:manipulation}
+.ctl button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line);background:var(--line)}
+.tip{color:var(--soft);font-size:.78rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>🍬 方塊小夥伴 🍬</h1>
+  <div class="main">
+    <div class="fieldbox" id="fb">
+      <canvas id="bd"></canvas>
+      <div class="ov" id="ov">
+        <div class="big" id="ovemoji">🐱🧩🐶</div>
+        <p id="ovmsg">讓可愛方塊排成一整排<br>就會消除喔！</p>
+        <button class="btn" id="go">開始玩</button>
+      </div>
+    </div>
+    <div class="side">
+      <div class="box"><small>下一個</small><canvas id="nx" width="78" height="60"></canvas></div>
+      <div class="box"><small>分數</small><b id="sc">0</b></div>
+      <div class="box"><small>行數</small><b id="ln">0</b></div>
+      <div class="box"><small>等級</small><b id="lv">1</b></div>
+      <div class="box"><small>最高</small><b id="bs">0</b></div>
+      <button class="btn pause" id="ps">暫停</button>
+    </div>
+  </div>
+  <div class="ctl">
+    <button data-a="left" aria-label="左移">◀</button>
+    <button data-a="rot" aria-label="旋轉">↻</button>
+    <button data-a="right" aria-label="右移">▶</button>
+    <button data-a="down" aria-label="下移">▼</button>
+    <button data-a="drop" aria-label="直接落下">⤓</button>
+  </div>
+  <p class="tip">電腦：方向鍵移動、↑ 旋轉、空白鍵直接落下、P 暫停</p>
+</main>
+<script>
+(function(){
+  var C=10,R=20,cell=26,dpr=window.devicePixelRatio||1;
+  var bd=document.getElementById("bd"),ctx=bd.getContext("2d"),nx=document.getElementById("nx"),nctx=nx.getContext("2d");
+  var ov=document.getElementById("ov"),ovmsg=document.getElementById("ovmsg"),ovemoji=document.getElementById("ovemoji"),go=document.getElementById("go"),ps=document.getElementById("ps");
+  var scE=document.getElementById("sc"),lnE=document.getElementById("ln"),lvE=document.getElementById("lv"),bsE=document.getElementById("bs");
+  var SH={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
+  var COL={I:"#8fd9f0",O:"#ffe38a",T:"#d3a8f5",S:"#a8e6a1",Z:"#ff9fb0",J:"#9db8ff",L:"#ffc48a"};
+  var grid,cur,next,bag=[],score=0,lines=0,level=1,best=0,playing=false,paused=false,over=false,acc=0,last=0,fx=[];
+  try{best=parseInt(localStorage.getItem("tetris-best"),10)||0}catch(e){}
+  bsE.textContent=best;
+
+  function fit(){
+    var ww=Math.min(window.innerWidth,440)-28-86-10;
+    var hh=window.innerHeight-24-40-90-34-30;
+    cell=Math.floor(Math.max(14,Math.min(ww/C,hh/R,32)));
+    bd.style.width=cell*C+"px";bd.style.height=cell*R+"px";
+    bd.width=cell*C*dpr;bd.height=cell*R*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    nx.style.width="78px";nx.style.height="60px";nx.width=78*dpr;nx.height=60*dpr;nctx.setTransform(dpr,0,0,dpr,0,0);
+    draw();
+  }
+  window.addEventListener("resize",fit);
+
+  function rot(m){var N=m.length;return m.map(function(_,y){return m.map(function(_,x){return m[N-1-x][y]})})}
+  function refill(){bag=Object.keys(SH);for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=bag[i];bag[i]=bag[j];bag[j]=t}}
+  function mk(){if(!bag.length)refill();var k=bag.pop(),m=SH[k];return {k:k,m:m,x:Math.floor((C-m.length)/2),y:0}}
+  function hit(m,x,y){
+    for(var r=0;r<m.length;r++)for(var c=0;c<m.length;c++)if(m[r][c]){
+      var gx=x+c,gy=y+r;
+      if(gx<0||gx>=C||gy>=R)return true;
+      if(gy>=0&&grid[gy][gx])return true;
+    }
+    return false;
+  }
+  function reset(){
+    grid=[];for(var r=0;r<R;r++)grid.push(new Array(C).fill(null));
+    score=0;lines=0;level=1;acc=0;fx=[];bag=[];over=false;paused=false;
+    cur=mk();next=mk();upd();
+  }
+  function upd(){scE.textContent=score;lnE.textContent=lines;lvE.textContent=level;bsE.textContent=best}
+  function interval(){return Math.max(0.08,0.8-(level-1)*0.07)}
+  function say(t,y){fx.push({t:t,y:y,age:0})}
+
+  function lock(){
+    for(var r=0;r<cur.m.length;r++)for(var c=0;c<cur.m.length;c++)if(cur.m[r][c]){
+      var gy=cur.y+r,gx=cur.x+c;
+      if(gy<0){return finish()}
+      grid[gy][gx]=cur.k;
+    }
+    var n=0;
+    for(var y=R-1;y>=0;y--){
+      if(grid[y].every(function(v){return v})){grid.splice(y,1);grid.unshift(new Array(C).fill(null));n++;y++}
+    }
+    if(n){
+      var pts=[0,100,300,500,800][n]*level;score+=pts;lines+=n;
+      level=1+Math.floor(lines/10);
+      say(["","+","哇～ +","好棒！+","超級消除！+"][n]+pts,R/2);
+    }
+    upd();
+    cur=next;next=mk();
+    if(hit(cur.m,cur.x,cur.y))finish();
+  }
+  function finish(){
+    playing=false;over=true;
+    var nb=score>best;
+    if(nb){best=score;try{localStorage.setItem("tetris-best",String(best))}catch(e){}}
+    upd();
+    ovemoji.textContent="😿";
+    ovmsg.innerHTML=(nb&&score>0?"🎉 新紀錄！<br>":"疊太高囉～<br>")+"分數 <b style=\"font-size:1.4rem\">"+score+"</b><br>消了 "+lines+" 行";
+    go.textContent="再玩一次";ov.classList.remove("hide");
+  }
+  function mv(dx,dy){if(!hit(cur.m,cur.x+dx,cur.y+dy)){cur.x+=dx;cur.y+=dy;return true}return false}
+  function doRot(){
+    var m=rot(cur.m),ks=[0,-1,1,-2,2];
+    for(var i=0;i<ks.length;i++){if(!hit(m,cur.x+ks[i],cur.y)){cur.m=m;cur.x+=ks[i];return}}
+    if(!hit(m,cur.x,cur.y-1)){cur.m=m;cur.y-=1}
+  }
+  function drop(){var d=0;while(mv(0,1))d++;score+=2*d;lock();acc=0}
+  function act(a){
+    if(!playing||paused)return;
+    if(a==="left")mv(-1,0);
+    else if(a==="right")mv(1,0);
+    else if(a==="rot")doRot();
+    else if(a==="down"){if(mv(0,1)){score++;upd()}else{lock()}acc=0}
+    else if(a==="drop"){drop();upd()}
+    draw();
+  }
+
+  function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+  function block(g,x,y,p,color,ghost){
+    var o=g===ctx?0:0;
+    g.save();
+    var m=p*0.05,s=p-m*2,rad=p*0.28;
+    g.beginPath();
+    var X=x+m,Y=y+m;
+    g.moveTo(X+rad,Y);g.arcTo(X+s,Y,X+s,Y+s,rad);g.arcTo(X+s,Y+s,X,Y+s,rad);g.arcTo(X,Y+s,X,Y,rad);g.arcTo(X,Y,X+s,Y,rad);g.closePath();
+    if(ghost){g.globalAlpha=0.7;g.lineWidth=2;g.strokeStyle=color;g.setLineDash([4,3]);g.stroke();g.restore();return}
+    g.fillStyle=color;g.fill();
+    g.lineWidth=Math.max(1.5,p*0.06);g.strokeStyle="rgba(120,60,80,.35)";g.stroke();
+    g.fillStyle="rgba(255,255,255,.45)";
+    g.beginPath();g.ellipse(X+s*.3,Y+s*.18,s*.16,s*.07,-0.3,0,6.3);g.fill();
+    if(p>=16){
+      g.fillStyle="#6b3b4c";
+      g.beginPath();g.arc(X+s*.32,Y+s*.5,s*.075,0,6.3);g.arc(X+s*.68,Y+s*.5,s*.075,0,6.3);g.fill();
+      g.strokeStyle="#6b3b4c";g.lineWidth=Math.max(1,s*.05);g.lineCap="round";
+      g.beginPath();g.arc(X+s*.5,Y+s*.56,s*.1,0.2*Math.PI,0.8*Math.PI);g.stroke();
+      g.fillStyle="rgba(255,100,140,.5)";
+      g.beginPath();g.arc(X+s*.17,Y+s*.64,s*.08,0,6.3);g.arc(X+s*.83,Y+s*.64,s*.08,0,6.3);g.fill();
+    }
+    g.restore();
+  }
+  function draw(){
+    if(!grid){ctx.clearRect(0,0,cell*C,cell*R);return}
+    ctx.clearRect(0,0,cell*C,cell*R);
+    ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--grid").trim()||"rgba(214,150,175,.22)";
+    ctx.lineWidth=1;ctx.beginPath();
+    for(var i=1;i<C;i++){ctx.moveTo(i*cell,0);ctx.lineTo(i*cell,R*cell)}
+    for(var j=1;j<R;j++){ctx.moveTo(0,j*cell);ctx.lineTo(C*cell,j*cell)}
+    ctx.stroke();
+    for(var r=0;r<R;r++)for(var c=0;c<C;c++)if(grid[r][c])block(ctx,c*cell,r*cell,cell,COL[grid[r][c]]);
+    if(cur&&!over){
+      var gy=cur.y;while(!hit(cur.m,cur.x,gy+1))gy++;
+      for(var a=0;a<cur.m.length;a++)for(var b=0;b<cur.m.length;b++)if(cur.m[a][b]){
+        block(ctx,(cur.x+b)*cell,(gy+a)*cell,cell,COL[cur.k],true);
+      }
+      for(var a2=0;a2<cur.m.length;a2++)for(var b2=0;b2<cur.m.length;b2++)if(cur.m[a2][b2]&&cur.y+a2>=0){
+        block(ctx,(cur.x+b2)*cell,(cur.y+a2)*cell,cell,COL[cur.k]);
+      }
+    }
+    fx.forEach(function(f){
+      ctx.save();ctx.globalAlpha=Math.max(0,1-f.age/1.1);
+      ctx.font="900 "+Math.round(cell*0.8)+"px 'Zen Maru Gothic',sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+      var y=f.y*cell-f.age*cell*2;
+      ctx.lineWidth=5;ctx.strokeStyle="rgba(255,255,255,.95)";ctx.strokeText(f.t,C*cell/2,y);
+      ctx.fillStyle="#ff6b91";ctx.fillText(f.t,C*cell/2,y);ctx.restore();
+    });
+    nctx.clearRect(0,0,78,60);
+    if(next){
+      var m=next.m,n=m.length,p=16,minR=9,maxR=-1,minC=9,maxC=-1;
+      for(var r2=0;r2<n;r2++)for(var c2=0;c2<n;c2++)if(m[r2][c2]){minR=Math.min(minR,r2);maxR=Math.max(maxR,r2);minC=Math.min(minC,c2);maxC=Math.max(maxC,c2)}
+      var ox=(78-(maxC-minC+1)*p)/2,oy=(60-(maxR-minR+1)*p)/2;
+      for(var r3=minR;r3<=maxR;r3++)for(var c3=minC;c3<=maxC;c3++)if(m[r3][c3])block(nctx,ox+(c3-minC)*p,oy+(r3-minR)*p,p,COL[next.k]);
+    }
+  }
+  function loop(t){
+    requestAnimationFrame(loop);
+    var dt=Math.min(0.1,(t-last)/1000);last=t;
+    if(fx.length){fx.forEach(function(f){f.age+=dt});fx=fx.filter(function(f){return f.age<1.1})}
+    if(playing&&!paused){
+      acc+=dt;
+      if(acc>=interval()){acc=0;if(!mv(0,1))lock()}
+    }
+    draw();
+  }
+
+  function start(){reset();playing=true;ov.classList.add("hide");ps.textContent="暫停";last=performance.now()}
+  function togglePause(){
+    if(!playing)return;
+    paused=!paused;
+    if(paused){ovemoji.textContent="😴";ovmsg.innerHTML="休息一下～";go.textContent="繼續玩";ov.classList.remove("hide");ps.textContent="繼續"}
+    else{ov.classList.add("hide");ps.textContent="暫停"}
+  }
+  go.addEventListener("click",function(){if(playing&&paused)togglePause();else start()});
+  ps.addEventListener("click",togglePause);
+
+  // touch / click controls with hold-to-repeat
+  document.querySelectorAll(".ctl button").forEach(function(b){
+    var a=b.getAttribute("data-a"),t1=null,t2=null;
+    function stop(){clearTimeout(t1);clearInterval(t2)}
+    b.addEventListener("pointerdown",function(e){
+      e.preventDefault();act(a);
+      if(a==="left"||a==="right"||a==="down"){t1=setTimeout(function(){t2=setInterval(function(){act(a)},70)},200)}
+    });
+    ["pointerup","pointerleave","pointercancel"].forEach(function(ev){b.addEventListener(ev,stop)});
+  });
+  window.addEventListener("keydown",function(e){
+    var m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"rot",ArrowDown:"down"," ":"drop"};
+    if(m[e.key]){e.preventDefault();act(m[e.key])}
+    else if(e.key==="p"||e.key==="P")togglePause();
+    else if(e.key==="Enter"&&!playing)start();
+  });
+
+  grid=null;fit();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
